@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Activation réussie - PremiumZone</title>
+  <style>
+    /* CSS INTÉGRÉ */
+    body {
+      background: #0e0e1a;
+      font-family: Arial, sans-serif;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      padding: 20px;
+      margin: 0;
+    }
+
+    .container {
+      background: #1f1f3d;
+      padding: 40px;
+      border-radius: 15px;
+      text-align: center;
+      box-shadow: 0 0 15px rgba(0, 255, 0, 0.1);
+      max-width: 600px;
+      width: 100%;
+    }
+
+    h1 {
+      color: #4CAF50;
+      margin-bottom: 15px;
+    }
+
+    p {
+      font-size: 1.1em;
+      margin-bottom: 20px;
+      color: #ddd;
+    }
+
+    .btn {
+      background: #25d366;
+      color: white;
+      padding: 14px 24px;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: bold;
+      font-size: 1.1em;
+      display: inline-block;
+      transition: all 0.3s ease;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #1ebd59;
+      transform: translateY(-2px);
+    }
+
+    .error-message {
+      color: #ff5252;
+      font-weight: bold;
+      margin-top: 20px;
+    }
+
+    .snap-instructions {
+      background: #1a1a3a;
+      padding: 15px;
+      border-radius: 10px;
+      margin: 20px 0;
+      text-align: left;
+      border-left: 4px solid #fffc00;
+    }
+
+    .snap-instructions h3 {
+      color: #fffc00;
+      margin-top: 0;
+    }
+
+    #cookie-banner {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 15px;
+      z-index: 1000;
+      display: none;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.2);
+    }
+
+    .cookie-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    #accept-cookies {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      cursor: pointer;
+      border-radius: 4px;
+      font-weight: bold;
+      transition: background 0.3s;
+    }
+
+    #accept-cookies:hover {
+      background: #3e8e41;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.5s ease-in;
+    }
+  </style>
+</head>
+<body>
+  <!-- Bannière cookies -->
+  <div id="cookie-banner">
+    <div class="cookie-content">
+      <p>Nous utilisons des cookies pour sécuriser votre accès.</p>
+      <button id="accept-cookies">Accepter</button>
+    </div>
+  </div>
+
+  <div class="container fade-in" id="mainContent">
+    <h1 id="titleMessage">Activation prête !</h1>
+    <div id="dynamicContent">
+      <!-- Contenu généré dynamiquement -->
+    </div>
+    <p id="errorMsg" class="error-message"></p>
+  </div>
+
+  <!-- Chargement de common.js avant son utilisation -->
+  <script src="common.js"></script>
+  <script>
+    // Configuration (déplacée dans common.js)
+    const WHATSAPP_NUMBER = "22670929801"; // À déplacer dans un fichier de configuration sécurisé
+
+    // Gestion cookies
+    function checkCookieConsent() {
+      const consent = getCookie("premiumZoneConsent");
+      if (!consent) {
+        document.getElementById("cookie-banner").style.display = "block";
+        document.getElementById("accept-cookies").addEventListener("click", function() {
+          setCookie("premiumZoneConsent", "accepted", 30);
+          document.getElementById("cookie-banner").style.display = "none";
+        });
+      }
+    }
+
+    // Vérifie si commande Snapchat
+    function isSnapchatOrder(order) {
+      return order.produit && order.produit.toLowerCase().includes("snapchat");
+    }
+
+    // Affiche le contenu adapté
+    function showContent(order) {
+      const dynamicContent = document.getElementById("dynamicContent");
+      const titleMessage = document.getElementById("titleMessage");
+
+      if (isSnapchatOrder(order)) {
+        titleMessage.textContent = "✅ Snapchat Premium Activé";
+        dynamicContent.innerHTML = `
+          <p>Votre abonnement Snapchat Premium a été validé avec succès.</p>
+          <div class="snap-instructions">
+            <h3>Instructions :</h3>
+            <p>• Vous recevrez un email venant de premiumzone sous maximum 1h</p>
+            <p>• Consultez votre boîte mail (et spam) pour les identifiants</p>
+            <p>• Support Snap : <strong>${SNAPCHAT_SUPPORT}</strong></p>
+            <p>• Support Whatsapp:  <strong>${WHATSAPP_SUPPORT}</strong
+          </div>
+          <p style="margin-top:20px">Merci pour votre confiance !</p>
+        `;
+      } else {
+        titleMessage.textContent = "✅ Activation Réussie";
+        
+        const message = `Bonjour, j'ai finalisé mon paiement sur PremiumZone :
+        
+• Nom : ${order.nom}
+• Produit : ${order.produit} (${order.duree})
+• Téléphone : ${order.numero}
+• Réf. : ${order.date?.slice(0,10) || new Date().toISOString().slice(0,10)}
+
+Merci d'activer mon compte.`;
+
+        dynamicContent.innerHTML = `
+          <p>Votre commande a été validée avec succès.</p>
+          <p>Cliquez ci-dessous pour contacter notre support :</p>
+          <a href="https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}" 
+             target="_blank" 
+             class="btn">
+            📲 Ouvrir WhatsApp
+          </a>
+          <p style="font-size:0.9em;margin-top:20px">Réponse garantie sous 30 minutes</p>
+        `;
+      }
+    }
+
+    // Gestion des erreurs
+    function showError(message) {
+  const errorMsg = document.getElementById("errorMsg");
+  const dynamicContent = document.getElementById("dynamicContent");
+  
+  errorMsg.textContent = message;
+  dynamicContent.innerHTML = `
+    <p style="color:#ff9800">Redirection vers l'accueil dans <span id="countdown">5</span> secondes...</p>
+  `;
+
+  let seconds = 5;
+  const countdown = setInterval(() => {
+    seconds--;
+    document.getElementById("countdown").textContent = seconds;
+    if (seconds <= 0) {
+      clearInterval(countdown);
+      window.location.href = "index.html";
+    }
+  }, 1000);
+}
+    
+// Dans la partie script
+document.addEventListener("DOMContentLoaded", function() {
+  checkCookieConsent();
+
+  // 1. Vérifier les données (cookie + localStorage)
+  const orderData = getPersistedOrder();
+  if (!orderData) {
+    showError("Erreur : Aucune commande trouvée");
+    return;
+  }
+
+  // 2. Vérifier le statut
+  const status = localStorage.getItem(COOKIE_KEYS.ORDER_STATUS) || getCookie(COOKIE_KEYS.ORDER_STATUS);
+  if (status !== "approved") {
+    showError("Erreur : Commande non validée");
+    return;
+  }
+
+  // 3. Vérifier l'accès
+  const access = localStorage.getItem(COOKIE_KEYS.ACCESS) || getCookie(COOKIE_KEYS.ACCESS);
+  if (access !== orderData.numero) {
+    showError("Erreur : Accès non autorisé");
+    return;
+  }
+
+  // Afficher le contenu
+  showContent(orderData);
+});
+
+  </script>
+</body>
+</html>

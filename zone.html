@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Espace Admin - PremiumZone</title>
+  <link rel="stylesheet" href="zone.css">
+</head>
+<body>
+  <div class="login-container" id="loginSection">
+    <h2 class="login-title">Access Administrator</h2>
+    <div class="form-group">
+      <input type="password" id="adminCode" placeholder="Code d'accès" autocomplete="off">
+    </div>
+    <button class="login-btn" onclick="verifyAdmin()">Connexion</button>
+    <p id="loginError" class="error-message hidden"></p>
+  </div>
+
+  <div id="adminPanel" class="hidden">
+    <button id="logoutBtn" class="btn rejeter" onclick="logout()">Déconnexion</button>
+    <h1 class="section-title">Gestion des Commandes</h1>
+    <div id="ordersContainer">
+      <p>Chargement en cours...</p>
+    </div>
+  </div>
+
+<script>
+// Configuration admin
+const ADMIN_CODE = "Fw70359545!"; // À changer et ne pas commit dans le code source
+const SESSION_DURATION_HOURS = 12;
+
+// Constantes communes
+const COOKIE_KEYS = {
+  ORDER_DATA: "premiumZoneOrderData",
+  ORDER_STATUS: "premiumZoneOrderStatus",
+  ACCESS: "premiumZoneAccess",
+  CONSENT: "premiumZoneConsent",
+  REASON: "premiumZoneOrderReason"
+};
+
+// Fonctions de persistance
+function persistOrderData(data) {
+  try {
+    localStorage.setItem(COOKIE_KEYS.ORDER_DATA, JSON.stringify(data));
+    localStorage.setItem(COOKIE_KEYS.ORDER_STATUS, "pending");
+  } catch (e) {
+    console.error("Erreur de sauvegarde localStorage:", e);
+  }
+}
+
+function getPersistedOrder() {
+  const orderData = localStorage.getItem(COOKIE_KEYS.ORDER_DATA) || getCookie(COOKIE_KEYS.ORDER_DATA);
+  return orderData ? JSON.parse(orderData) : null;
+}
+
+// Fonctions cookies
+function setCookie(name, value, hours) {
+  const date = new Date();
+  date.setTime(date.getTime() + (hours * 60 * 60 * 1000));
+  const expires = "expires=" + date.toUTCString();
+  const secureFlag = window.location.protocol === "https:" ? ";Secure" : "";
+  document.cookie = `${name}=${encodeURIComponent(value)};${expires};path=/;SameSite=Strict${secureFlag}`;
+}
+
+function getCookie(name) {
+  const nameEQ = encodeURIComponent(name) + "=";
+  const ca = document.cookie.split(';');
+  for (let i = 0; i < ca.length; i++) {
+    let c = ca[i];
+    while (c.charAt(0) === ' ') c = c.substring(1);
+    if (c.indexOf(nameEQ) === 0) return decodeURIComponent(c.substring(nameEQ.length));
+  }
+  return null;
+}
+
+function deleteCookie(name) {
+  document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+}
+
+// Fonctions d'authentification
+function verifyAdmin() {
+  const codeInput = document.getElementById("adminCode");
+  const errorElement = document.getElementById("loginError");
+  const code = codeInput.value.trim();
+  
+  errorElement.classList.add("hidden");
+  
+  if (!code) {
+    showError("Veuillez entrer un code");
+    return;
+  }
+  
+  if (code === ADMIN_CODE) {
+    startAdminSession();
+  } else {
+    showError("Code incorrect");
+    codeInput.value = "";
+  }
+}
+
+function showError(message) {
+  const errorElement = document.getElementById("loginError");
+  errorElement.textContent = message;
+  errorElement.classList.remove("hidden");
+}
+
+function startAdminSession() {
+  const sessionToken = generateSessionToken();
+  setCookie("adminSession", sessionToken, SESSION_DURATION_HOURS);
+  localStorage.setItem("adminSessionToken", sessionToken);
+  showAdminPanel();
+}
+
+function generateSessionToken() {
+  const randomPart = Math.random().toString(36).substr(2, 16);
+  const timePart = Date.now().toString(36).substr(4, 8);
+  return `sess_${randomPart}${timePart}`;
+}
+
+function logout() {
+  deleteCookie("adminSession");
+  localStorage.removeItem("adminSessionToken");
+  localStorage.removeItem(COOKIE_KEYS.ORDER_STATUS);
+  location.reload();
+}
+
+function showAdminPanel() {
+  document.getElementById("loginSection").classList.add("hidden");
+  document.getElementById("adminPanel").classList.remove("hidden");
+  loadOrders();
+}
+
+// Fonctions de gestion des commandes
+function loadOrders() {
+  const ordersContainer = document.getElementById("ordersContainer");
+  ordersContainer.innerHTML = '<p>Chargement des commandes...</p>';
+
+  try {
+    const orderData = getPersistedOrder();
+
+    if (!orderData) {
+      ordersContainer.innerHTML = '<p class="no-orders">Aucune commande en attente</p>';
+      return;
+    }
+
+    displayOrder(orderData, ordersContainer);
+  } catch (e) {
+    console.error("Erreur chargement commandes:", e);
+    ordersContainer.innerHTML = `
+      <p class="error-message">
+        Erreur de chargement des commandes<br>
+        ${escapeHtml(e.message)}
+      </p>
+    `;
+  }
+}
+
+function displayOrder(order, container) {
+  container.innerHTML = `
+    <div class="commande">
+      <h3>Commande #${order.date ? order.date.slice(0,10) : new Date().toISOString().slice(0,10)}</h3>
+      <p><strong>Client:</strong> ${escapeHtml(order.nom)}</p>
+      <p><strong>Produit:</strong> ${escapeHtml(order.produit)}</p>
+      <p><strong>Durée:</strong> ${escapeHtml(order.duree)}</p>
+      <p><strong>Prix:</strong> ${escapeHtml(order.prix)}</p>
+      <p><strong>Téléphone:</strong> ${escapeHtml(order.numero)}</p>
+      ${order.email ? `<p><strong>Email:</strong> ${escapeHtml(order.email)}</p>` : ''}
+      
+      <div class="btn-container">
+        <button class="btn valider" onclick="updateOrderStatus('approved')">Valider</button>
+        <button class="btn rejeter" onclick="updateOrderStatus('rejected')">Rejeter</button>
+      </div>
+    </div>
+  `;
+}
+
+function updateOrderStatus(status) {
+  try {
+    const orderData = getPersistedOrder();
+    if (!orderData) throw new Error("Aucune donnée de commande");
+    
+    if (status === "approved") {
+      setCookie(COOKIE_KEYS.ORDER_STATUS, "approved", 1);
+      localStorage.setItem(COOKIE_KEYS.ORDER_STATUS, "approved");
+      setCookie(COOKIE_KEYS.ACCESS, orderData.numero, 1);
+      showNotification(`Commande approuvée pour ${orderData.nom}`);
+    } else {
+      setCookie(COOKIE_KEYS.ORDER_STATUS, "rejected", 1);
+      localStorage.setItem(COOKIE_KEYS.ORDER_STATUS, "rejected");
+      setCookie(COOKIE_KEYS.REASON, "Manque de fonds", 1);
+      showNotification("Commande rejetée");
+    }
+
+    loadOrders();
+  } catch (e) {
+    console.error("Erreur mise à jour statut:", e);
+    showNotification("Erreur lors de la mise à jour", true);
+  }
+}
+
+// Fonctions utilitaires
+function escapeHtml(unsafe) {
+  if (!unsafe) return '';
+  return unsafe.toString()
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function showNotification(message, isError = false) {
+  const notification = document.createElement("div");
+  notification.className = `notification ${isError ? 'error' : 'success'}`;
+  notification.textContent = message;
+  document.body.appendChild(notification);
+  
+  setTimeout(() => {
+    notification.classList.add("fade-out");
+    setTimeout(() => notification.remove(), 500);
+  }, 3000);
+}
+
+// Initialisation
+document.addEventListener("DOMContentLoaded", function() {
+  // Nettoyage des anciens cookies
+  deleteCookie("commandeStatus");
+  deleteCookie("commandeRaison");
+
+  // Vérification de session
+  const sessionCookie = getCookie("adminSession");
+  const sessionStorage = localStorage.getItem("adminSessionToken");
+  
+  if (sessionCookie && sessionStorage && sessionCookie === sessionStorage) {
+    showAdminPanel();
+  } else if (sessionCookie || sessionStorage) {
+    deleteCookie("adminSession");
+    localStorage.removeItem("adminSessionToken");
+  }
+});
+</script>
+</body>
+</html>
